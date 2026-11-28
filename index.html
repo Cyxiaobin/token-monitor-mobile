@@ -8,6 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Courteous">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>Courteous</title>
 <style>
   /* ===== Token Monitor 真实设计令牌（取自 src/electron/renderer/styles.css） ===== */
@@ -631,31 +634,12 @@ document.getElementById('btnSave').addEventListener('click',async()=>{
 function schedule(){if(timer)clearInterval(timer);timer=setInterval(refresh,5000);}
 
 // ---------- PWA：加到桌面 / 全屏无地址栏 / 可安装 ----------
-// manifest 动态生成（复用左上角 Courteous logo 作图标），避免额外文件；图标用页面里已有的 base64。
+// manifest、sw.js、图标均为仓库根目录的真实文件（blob: 动态生成过不了浏览器的可安装性检测）。
+// 这里只做：注册真实 Service Worker（缓存页面外壳，断网也能打开）。
 try{
-  const iconSrc=(document.querySelector('#brandBtn .logo')||{}).src;
-  if(iconSrc&&'serviceWorker' in navigator){
-    const manifest={ name:'Courteous', short_name:'Courteous',
-      description:'Token 用量移动看板',
-      start_url:location.pathname, scope:location.pathname.replace(/[^/]*$/,''),
-      display:'standalone', orientation:'portrait', background_color:'#10151e', theme_color:'#10151e',
-      icons:[
-        {src:iconSrc,sizes:'192x192',type:'image/png',purpose:'any'},
-        {src:iconSrc,sizes:'512x512',type:'image/png',purpose:'any maskable'}
-      ]};
-    const mLink=document.createElement('link');
-    mLink.rel='manifest';
-    mLink.href=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));
-    document.head.appendChild(mLink);
-    // Service Worker：缓存页面外壳，断网也能打开（数据用 localStorage 兜底）
-    const SW_SRC="const C='courteous-shell-v1';"+
-      "self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.add(self.registration.scope)).catch(()=>{}));self.skipWaiting();});"+
-      "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim();});"+
-      "self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;"+
-        "e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(r,cp)).catch(()=>{});return res;}).catch(()=>caches.match(r).then(m=>m||caches.match(self.registration.scope))));});";
-    const swUrl=URL.createObjectURL(new Blob([SW_SRC],{type:'text/javascript'}));
-    // 注意：部分浏览器不允许 blob: 注册 SW，失败则静默降级（不影响主功能）
-    navigator.serviceWorker.register(swUrl,{scope:location.pathname.replace(/[^/]*$/,'')}).catch(()=>{});
+  if('serviceWorker' in navigator){
+    const swPath='sw.js'; // 与 index.html 同目录的根作用域
+    navigator.serviceWorker.register(swPath).catch(()=>{});
   }
 }catch(e){}
 // 安装提示：捕获 beforeinstallprompt，改由「安装到桌面」按钮触发
