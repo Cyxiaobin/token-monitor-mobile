@@ -476,18 +476,36 @@ const fsIcon=document.getElementById('fsIcon');
 const ICON_FULL='<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>';
 const ICON_EXIT='<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>';
 function isFs(){return !!(document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement);}
+// 进入全屏后把方向锁回竖屏：小米/MIUI 等国产浏览器一进全屏就自动转横屏（当成看视频），
+// 这里显式锁 portrait 覆盖它；退出全屏时解锁，恢复系统自动旋转。
+function lockPortrait(){
+  try{
+    const so=screen.orientation;
+    if(so&&so.lock){ const p=so.lock('portrait'); if(p&&p.catch) p.catch(()=>{}); }
+  }catch(e){}
+}
+function unlockOrientation(){
+  try{ const so=screen.orientation; if(so&&so.unlock) so.unlock(); }catch(e){}
+}
 function toggleFs(){
   const el=document.documentElement;
   const req=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
   const exit=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen;
   try{
-    if(isFs()){ if(exit) exit.call(document); }
-    else if(req){ const p=req.call(el); if(p&&p.catch) p.catch(()=>{}); }
+    if(isFs()){ if(exit) exit.call(document); unlockOrientation(); }
+    else if(req){
+      const p=req.call(el);
+      if(p&&p.then){
+        p.then(()=>{ lockPortrait(); syncFsIcon(); }).catch(()=>{ syncFsIcon(); });
+      } else { lockPortrait(); }
+    }
   }catch(e){}
 }
 function syncFsIcon(){fsIcon.innerHTML=isFs()?ICON_EXIT:ICON_FULL;}
 if(fsBtn){fsBtn.addEventListener('click',toggleFs);}
-['fullscreenchange','webkitfullscreenchange','msfullscreenchange'].forEach(ev=>document.addEventListener(ev,syncFsIcon));
+['fullscreenchange','webkitfullscreenchange','msfullscreenchange'].forEach(ev=>{
+  document.addEventListener(ev,()=>{ syncFsIcon(); if(isFs()) lockPortrait(); else unlockOrientation(); });
+});
 
 function openSheet(){
   document.getElementById('inUrl').value=cfg.url||'';
