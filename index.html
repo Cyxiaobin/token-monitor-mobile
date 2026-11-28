@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#10151e">
+<title>Token Monitor</title>
+<style>
+  /* ===== Token Monitor 真实设计令牌（取自 src/electron/renderer/styles.css） ===== */
+  :root{
+    color-scheme: dark;
+    --glass-rgb: 48, 52, 56;
+    --overlay-rgb: 255, 255, 255;
+    --line-rgb: 232, 238, 244;
+    --panel-rgb: 16, 21, 30;
+    --sunken-rgb: 4, 8, 13;
+    --glass-alpha: 0.68;
+    --line-alpha: 0.138;
+    --line-strong-alpha: 0.238;
+    --glass: rgba(var(--glass-rgb), var(--glass-alpha));
+    --line: rgba(var(--line-rgb), var(--line-alpha));
+    --text: #eef5fb;
+    --muted: #a3adbb;
+    --accent: #b7ead4;
+    --accent-rgb: 183, 234, 212;
+    --success: #b7ead4;
+    --number: #f3fbf7;
+    --chart-bar: #6ab4f0;
+    --blue: #73bdf5;
+    --yellow: #f1d973;
+    --red: #f47788;
+    --shadow: rgba(0, 0, 0, 0.36);
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: "Token Monitor Noto Sans SC", "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    color:var(--text); font-family:var(--mono); font-size:14px; line-height:1.5; min-height:100vh;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(115,189,245,.10), transparent 60%),
+      radial-gradient(700px 500px at 100% 0%, rgba(183,234,212,.07), transparent 60%),
+      var(--panel-rgb);
+  }
+  .phone{max-width:430px;margin:0 auto;min-height:100vh;padding-bottom:24px;position:relative}
+
+  header{
+    position:sticky; top:0; z-index:20;
+    background:rgba(16,21,30,.78); backdrop-filter:blur(24px) saturate(120%); -webkit-backdrop-filter:blur(24px) saturate(120%);
+    border-bottom:1px solid var(--line);
+    padding:calc(env(safe-area-inset-top) + 14px) 16px 12px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .brand{display:flex;align-items:center;gap:9px;cursor:pointer}
+  .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(140deg,#6ab4f0,#b7ead4);display:grid;place-items:center;font-weight:800;font-size:13px;color:#0b1017;font-family:var(--sans)}
+  .brand h1{margin:0;font-size:15px;font-weight:600;font-family:var(--sans)}
+  .conn{display:flex;align-items:center;gap:6px;font-size:11px;font-family:var(--mono);font-weight:600}
+  .conn.ok{color:var(--success)} .conn.err{color:var(--red)} .conn.wait{color:var(--muted)}
+  .conn .dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+
+  .seg{display:flex;gap:3px;background:rgba(var(--overlay-rgb),.04);border:1px solid var(--line);border-radius:9px;padding:3px;margin:14px 16px 2px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);font-family:var(--sans);font-size:12.5px;font-weight:600;padding:7px 0;border-radius:7px;cursor:pointer;transition:.15s}
+  .seg button.on{background:rgba(var(--accent-rgb),.16);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.32)}
+
+  main{padding:4px 16px 8px}
+  .hero{background:var(--glass);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px;margin-top:12px;position:relative;overflow:hidden;box-shadow:0 12px 30px var(--shadow);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .hero .label{font-size:11.5px;color:var(--muted);font-family:var(--sans);font-weight:600}
+  .hero .tokens{font-size:31px;font-weight:700;letter-spacing:-.5px;margin:5px 0 3px;color:var(--number);font-variant-numeric:tabular-nums;line-height:1.1}
+  .hero .tokens .unit{font-size:14px;color:var(--muted);font-weight:600;margin-left:5px}
+  .hero .cost{font-size:14px;color:var(--muted);font-family:var(--sans)}
+  .hero .cost b{color:var(--number);font-size:16px;font-weight:700}
+  .hero .rate{position:absolute;top:15px;right:16px;text-align:right;font-size:10.5px;color:var(--muted);font-family:var(--sans)}
+  .hero .rate b{display:block;color:var(--chart-bar);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+
+  .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:11px}
+  .chip{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  .chip .k{font-size:10.5px;color:var(--muted);font-family:var(--sans);font-weight:600}
+  .chip .v{font-size:17px;font-weight:700;margin-top:3px;color:var(--number);font-variant-numeric:tabular-nums}
+
+  section{margin-top:20px}
+  .sec-h{display:flex;align-items:center;justify-content:space-between;margin:0 2px 9px}
+  .sec-h h2{margin:0;font-size:13px;font-weight:600;color:var(--text);font-family:var(--sans)}
+  .sec-h a{font-size:11.5px;color:var(--accent);text-decoration:none;font-family:var(--sans);font-weight:600;cursor:pointer}
+
+  .limit{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-bottom:9px}
+  .limit .top{display:flex;align-items:center;gap:10px}
+  .mark{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex:none;font-family:var(--sans);font-weight:800;font-size:10.5px;color:#0d1117}
+  .mark.ink{background:#e8eef4;color:#0d1117}
+  .limit .name{font-family:var(--sans);font-weight:600;font-size:13.5px}
+  .limit .sub{font-size:10.5px;color:var(--muted);margin-top:1px;font-family:var(--sans)}
+  .limit .pct{margin-left:auto;font-weight:700;font-size:15px;color:var(--number);font-variant-numeric:tabular-nums}
+  .meter{height:5px;border-radius:99px;background:rgba(var(--sunken-rgb),.9);margin-top:10px;overflow:hidden;border:1px solid var(--line)}
+  .meter i{display:block;height:100%;border-radius:99px}
+  .limit .foot{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:7px;font-family:var(--sans)}
+
+  .bd-tabs{display:flex;gap:16px;margin:0 2px 8px;border-bottom:1px solid var(--line)}
+  .bd-tabs button{background:none;border:0;color:var(--muted);font-family:var(--sans);font-size:12.5px;font-weight:600;padding:0 0 8px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .bd-tabs button.on{color:var(--text);border-color:var(--accent)}
+  .row{display:flex;align-items:center;gap:10px;padding:8px 2px}
+  .row .mark{width:20px;height:20px;font-size:9.5px}
+  .row .nm{font-family:var(--sans);font-size:13px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .meta{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:none}
+  .row .tk{font-size:12.5px;font-weight:700;color:var(--number);font-variant-numeric:tabular-nums}
+  .row .cs{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .mini{height:3px;border-radius:99px;background:rgba(var(--sunken-rgb),.9);margin:-2px 0 5px 30px;overflow:hidden}
+  .mini i{display:block;height:100%;border-radius:99px}
+
+  .heat{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:13px}
+  .heat .grid{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin-top:10px}
+  .heat .cell{aspect-ratio:1;border-radius:3px;background:rgba(var(--overlay-rgb),.05)}
+  .heat .legend{display:flex;align-items:center;gap:4px;justify-content:flex-end;font-size:10px;color:var(--muted);margin-top:10px;font-family:var(--sans)}
+  .heat .legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .empty{color:var(--muted);font-size:12px;font-family:var(--sans);padding:14px 2px}
+
+  footer{text-align:center;font-size:10.5px;color:var(--muted);padding:20px 0 6px;font-family:var(--sans);opacity:.75}
+
+  /* connection sheet */
+  .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);z-index:60;display:none;align-items:flex-end;justify-content:center}
+  .sheet-backdrop.open{display:flex}
+  .sheet{background:var(--panel-rgb);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:14px 20px 30px;width:100%;max-width:430px}
+  .sheet .grab{width:40px;height:4px;border-radius:99px;background:rgba(var(--overlay-rgb),.14);margin:0 auto 16px}
+  .sheet h3{margin:0 0 4px;font-size:16px;font-weight:600;font-family:var(--sans)}
+  .sheet p{margin:0 0 16px;font-size:12px;color:var(--muted);font-family:var(--sans);line-height:1.5}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:6px;font-family:var(--sans)}
+  .field input{width:100%;background:rgba(var(--overlay-rgb),.04);border:1px solid var(--line);border-radius:11px;padding:12px 13px;color:var(--text);font:inherit;font-family:var(--mono);font-size:14px;outline:none}
+  .field input:focus{border-color:rgba(var(--accent-rgb),.5)}
+  .btn{width:100%;background:rgba(var(--accent-rgb),.9);color:#0b1017;border:0;border-radius:12px;padding:13px;font-family:var(--sans);font-size:15px;font-weight:700;cursor:pointer;margin-top:6px}
+  .btn.ghost{background:rgba(var(--overlay-rgb),.05);color:var(--muted);border:1px solid var(--line);margin-top:10px}
+  .msg{font-size:12px;font-family:var(--sans);margin-top:12px;min-height:16px;color:var(--muted)}
+  .msg.err{color:var(--red)} .msg.ok{color:var(--success)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <header>
+    <div class="brand" id="brandBtn"><div class="logo">TM</div><h1>Token Monitor</h1></div>
+    <div class="conn wait" id="conn"><span class="dot"></span><span id="connText">连接中…</span></div>
+  </header>
+
+  <div class="seg" id="seg">
+    <button class="on" data-p="today">今日</button>
+    <button data-p="month">本月</button>
+    <button data-p="allTime">累计</button>
+  </div>
+
+  <main>
+    <div class="hero">
+      <div class="label" id="heroLabel">今日用量</div>
+      <div class="tokens"><span id="heroTokens">—</span><span class="unit">tokens</span></div>
+      <div class="cost">花费 <b id="heroCost">—</b></div>
+      <div class="rate">实时速率<b id="heroRate">—</b></div>
+    </div>
+    <div class="chips">
+      <div class="chip"><div class="k">会话</div><div class="v" id="cSessions">—</div></div>
+      <div class="chip"><div class="k">设备</div><div class="v" id="cDevices">—</div></div>
+      <div class="chip"><div class="k">输入</div><div class="v" id="cIn">—</div></div>
+    </div>
+
+    <section>
+      <div class="sec-h"><h2>额度</h2></div>
+      <div id="limits"><div class="empty">暂无额度数据</div></div>
+    </section>
+
+    <section>
+      <div class="sec-h"><h2>用量</h2></div>
+      <div class="bd-tabs" id="bdTabs">
+        <button class="on" data-b="tools">工具</button>
+        <button data-b="models">模型</button>
+      </div>
+      <div id="bdRows"><div class="empty">暂无用量数据</div></div>
+    </section>
+
+    <section>
+      <div class="sec-h"><h2>活动</h2><a id="heatRange">近 30 天</a></div>
+      <div class="heat">
+        <div style="font-size:11px;color:var(--muted);font-family:var(--sans)" id="heatSub">每日 Token</div>
+        <div class="grid" id="heat"></div>
+        <div class="legend">较少 <i style="background:rgba(255,255,255,.05)"></i><i style="background:#5aaaff"></i><i style="background:#78beff"></i><i style="background:#96d2ff"></i><i style="background:#b4e6ff"></i> 较多</div>
+      </div>
+    </section>
+
+    <footer id="foot">Token Monitor 移动看板</footer>
+  </main>
+</div>
+
+<!-- 连接设置 -->
+<div class="sheet-backdrop" id="sheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>连接到 Hub</h3>
+    <p>填入电脑 App「Host hub on this device」显示的地址和密钥。<br>例如地址 <code>http://192.168.x.x:17321</code>。</p>
+    <div class="field"><label>Hub 地址</label><input id="inUrl" placeholder="http://192.168.x.x:17321" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <div class="field"><label>密钥 Secret</label><input id="inSecret" placeholder="留空表示 Hub 未设密钥" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <button class="btn" id="btnSave">连接</button>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const LS_KEY='tmMobileCfg';
+let cfg={url:'',secret:''};
+try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(LS_KEY)||'{}'));}catch(e){}
+
+let period='today', bdMode='tools', lastStats=null, timer=null;
+
+// ---------- 格式化（对齐 compactTokens.js 中文规则） ----------
+function fmtCompactTokens(n){
+  n=Math.round(Number(n)||0); const abs=Math.abs(n);
+  if(abs>=1e8) return trimZeros((n/1e8).toFixed(abs/1e8<10?2:1))+'亿';
+  if(abs>=1e4) return trimZeros((n/1e4).toFixed(abs/1e4<10?2:1))+'万';
+  if(abs>=1e3) return trimZeros((n/1e3).toFixed(1))+'K';
+  return String(n);
+}
+function trimZeros(s){return s.replace(/\.?0+$/,'')}
+function fmtFull(n){return Math.round(Number(n)||0).toLocaleString('en-US')}
+function fmtCost(v){v=Number(v)||0;return '$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtRate(tpm){ if(!(tpm>0)) return '—'; const tps=tpm/60; return (tps>=1? '≈ '+tps.toFixed(tps<10?1:0)+' tok/s' : '≈ '+Math.round(tpm)+' tok/min'); }
+
+// ---------- 品牌色（vendorPresentation.js） ----------
+const VENDOR={
+  claude:'#cc7c5e',codex:'#49a3b0',gemini:'#4285f4',cursor:'#e8eef4',copilot:'#e8eef4',
+  qwen:'#615ced',zed:'#4173e7',deepseek:'#4d6bfe',kimi:'#e8eef4',grok:'#e8eef4',droid:'#e8eef4',
+  amp:'#F34E3F',cline:'#9D4EDD',opencode:'#e8eef4',antigravity:'#4285f4',openclaw:'#ff4d4d',
+  hermes:'#d4af37',goose:'#e8eef4',kiro:'#9046FF',codebuddy:'#6C4DFF',workbuddy:'#0DC8A5',senpi:'#00D4FF'
+};
+const INK=new Set(['cursor','copilot','kimi','grok','droid','opencode','goose','zcode','pi','mimo']);
+function vendorForModel(m){
+  m=String(m||'').toLowerCase();
+  if(/claude|anthropic|sonnet|opus|haiku/.test(m))return'claude';
+  if(/gpt|openai|codex|^o[134](?:-|$)|chatgpt/.test(m))return'codex';
+  if(/gemini|gemma|google/.test(m))return'gemini';
+  if(/grok|xai/.test(m))return'grok';
+  if(/deepseek/.test(m))return'deepseek';
+  if(/kimi|moonshot|k[23]/.test(m))return'kimi';
+  if(/qwen|qwq|qvq/.test(m))return'qwen';
+  if(/doubao|seed/.test(m))return'codex';
+  if(/glm|chatglm|zai|zhipu/.test(m))return'codex';
+  return null;
+}
+function colorFor(key,isModel){
+  if(isModel){const v=vendorForModel(key);return v?VENDOR[v]||fallback(key):fallback(key);}
+  const v=VENDOR[key];return v||fallback(key);
+}
+function inkFor(key,isModel){
+  const id=isModel?vendorForModel(key):key;return INK.has(id);
+}
+function fallback(key){ // 稳定伪随机，从未知名派生一个柔和色
+  let h=0;for(const ch of String(key))h=(h*31+ch.charCodeAt(0))>>>0;
+  const hues=[205,160,265,330,45,15];return 'hsl('+hues[h%hues.length]+' 60% 62%)';
+}
+function initials(name){
+  const w=String(name).replace(/[^A-Za-z\u4e00-\u9fff]/g,' ').trim().split(/\s+/).filter(Boolean);
+  if(!w.length)return'?';
+  const a=w[0][0]||'?', b=w[1]?w[1][0]:'';
+  return (a+(b||'')).toUpperCase();
+}
+
+// ---------- 取数 ----------
+function headers(){const h={};if(cfg.secret)h['Authorization']='Bearer '+cfg.secret;return h;}
+async function api(path){
+  const res=await fetch(cfg.url.replace(/\/+$/,'')+path,{headers:headers()});
+  if(res.status===401)throw new Error('鉴权失败（401）：密钥不正确');
+  if(res.status===404)throw new Error('接口不存在（404）：请确认 Hub 地址');
+  if(!res.ok)throw new Error('请求失败：HTTP '+res.status);
+  return res.json();
+}
+function setConn(state,text){const el=document.getElementById('conn');el.className='conn '+state;document.getElementById('connText').textContent=text;}
+
+async function refresh(){
+  if(!cfg.url){openSheet();return;}
+  setConn('wait','刷新中…');
+  try{
+    const stats=await api('/api/stats');
+    lastStats=stats;
+    render(stats);
+    setConn('ok',(stats.devices?stats.devices.length:0)+' 台设备');
+    document.getElementById('foot').textContent='Token Monitor 移动看板 · 已同步';
+  }catch(e){
+    setConn('err','连接失败');
+    document.getElementById('foot').textContent='错误：'+e.message;
+  }
+}
+
+// ---------- 渲染 ----------
+function render(stats){
+  const periods=stats.periods||{};
+  const p=periods[period]||{};
+  document.getElementById('heroLabel').textContent={today:'今日用量',month:'本月用量',allTime:'累计用量'}[period];
+  document.getElementById('heroTokens').textContent=fmtFull(p.totalTokens);
+  document.getElementById('heroCost').textContent=fmtCost(p.costUsd);
+  document.getElementById('heroRate').textContent=fmtRate(aggregateTpm(stats));
+  document.getElementById('cSessions').textContent=Object.keys(p.sessions||{}).length||'—';
+  document.getElementById('cDevices').textContent=stats.devices?stats.devices.length:'—';
+  document.getElementById('cIn').textContent=fmtCompactTokens(p.inputTokens);
+  renderLimits(stats);
+  renderBD(p);
+  renderHeat(stats.history);
+}
+
+function aggregateTpm(stats){
+  // 优先用 devices[].periods.today.modelThroughput 的 timedOutputTokens/timedDurationMs 聚合
+  let timed=0,dur=0;
+  const devs=stats.devices||[];
+  for(const d of devs){
+    const mt=(d.periods&&d.periods.today&&d.periods.today.modelThroughput)||{};
+    for(const m of Object.values(mt)){timed+=Number(m.timedOutputTokens)||0;dur+=Number(m.timedDurationMs)||0;}
+  }
+  if(timed>0&&dur>0)return timed/(dur/60000);
+  // 退化为今日 tokens / 活跃分钟（粗略）
+  const t=(stats.periods&&stats.periods.today&&stats.periods.today.totalTokens)||0;
+  return t>0?t/60:0;
+}
+
+function renderLimits(stats){
+  const box=document.getElementById('limits');
+  const provs=(stats.limits&&stats.limits.providers)||[];
+  const rows=[];
+  for(const pr of provs){
+    const wins=pr.windows||[];
+    if(!wins.length)continue;
+    // 取 usedPercent 最大（最紧迫）的窗口作为主显示
+    const w=wins.reduce((a,b)=>((b.usedPercent||0)>(a.usedPercent||0)?b:a),wins[0]);
+    rows.push({name:pr.provider,color:colorFor(pr.provider,false),ink:inkFor(pr.provider,false),pct:Math.round(w.usedPercent||0),reset:w.resetsAt,kind:w.kind});
+  }
+  if(!rows.length){box.innerHTML='<div class="empty">暂无进行中的额度窗口</div>';return;}
+  box.innerHTML=rows.map(r=>`
+    <div class="limit">
+      <div class="top">
+        <div class="mark${r.ink?' ink':''}" style="${r.ink?'':'background:'+r.color}">${initials(r.name)}</div>
+        <div><div class="name">${esc(r.name)}</div><div class="sub">${kindLabel(r.kind)}</div></div>
+        <div class="pct">${r.pct}%</div>
+      </div>
+      <div class="meter"><i style="width:${clamp(r.pct)}%;background:${r.color}"></i></div>
+      <div class="foot"><span>已用 ${r.pct}%</span><span>${r.reset?humanReset(r.reset):''}</span></div>
+    </div>`).join('');
+}
+
+function renderBD(p){
+  const box=document.getElementById('bdRows');
+  const isModel=bdMode==='models';
+  const toks=isModel?(p.models||{}):(p.clients||{});
+  const costs=isModel?(p.modelCosts||{}):(p.clientCosts||{});
+  const entries=Object.entries(toks).filter(([k])=>k!=='unknown'||true);
+  if(!entries.length){box.innerHTML='<div class="empty">此期间暂无用量</div>';return;}
+  const max=Math.max(...entries.map(([,v])=>Number(v)||0),1);
+  entries.sort((a,b)=>(Number(b[1])||0)-(Number(a[1])||0));
+  box.innerHTML=entries.map(([k,v])=>{
+    const color=colorFor(k,isModel), ink=inkFor(k,isModel), cost=costs[k];
+    return `<div class="row">
+      <div class="mark${ink?' ink':''}" style="${ink?'':'background:'+color}">${initials(k)}</div>
+      <div class="nm">${esc(k)}</div>
+      <div class="meta"><span class="tk">${fmtCompactTokens(v)}</span><span class="cs">${cost?fmtCost(cost):''}</span></div>
+    </div>
+    <div class="mini"><i style="width:${(Number(v)||0)/max*100}%;background:${color}"></i></div>`;
+  }).join('');
+}
+
+let heatDays=30;
+function renderHeat(history){
+  const grid=document.getElementById('heat');
+  document.getElementById('heatRange').textContent='近 '+heatDays+' 天';
+  const rows=(history&&history.dailyTotals)||[];
+  const byDate=new Map(rows.map(r=>[String(r.date).slice(0,10),Number(r.tokens)||0]));
+  const days=[];
+  const today=new Date();
+  for(let i=heatDays-1;i>=0;i--){const d=new Date(today);d.setDate(d.getDate()-i);days.push(d.toISOString().slice(0,10));}
+  const vals=days.map(d=>byDate.get(d)||0);
+  const max=Math.max(...vals,1);
+  const cols=['rgba(255,255,255,.05)','#5aaaff','#78beff','#96d2ff','#b4e6ff'];
+  grid.innerHTML=days.map((d,i)=>{const v=vals[i];const lvl=v<=0?0:Math.ceil(v/max*4);return `<div class="cell" style="background:${cols[lvl]}" title="${d}: ${fmtFull(v)}"></div>`;}).join('');
+  const total=vals.reduce((a,b)=>a+b,0);
+  const active=vals.filter(v=>v>0).length;
+  document.getElementById('heatSub').textContent='近 '+heatDays+' 天 · '+active+' 个活跃日 · '+fmtCompactTokens(total)+' tokens';
+}
+document.getElementById('heatRange').addEventListener('click',()=>{heatDays=heatDays===30?90:heatDays===90?365:30;if(lastStats)renderHeat(lastStats.history);});
+
+function kindLabel(k){return{session:'会话窗口',daily:'每日窗口',weekly:'每周窗口',billing:'账单窗口',monthly:'每月窗口'}[k]||''}
+function humanReset(iso){
+  try{
+    const d=new Date(iso);const diff=d-Date.now();
+    if(diff<=0)return'即将重置';
+    const m=Math.round(diff/60000);
+    if(m<60)return m+' 分钟后重置';
+    const h=Math.round(m/60);
+    if(h<48)return h+' 小时后重置';
+    return Math.round(h/24)+' 天后重置';
+  }catch(e){return''}
+}
+function clamp(n){return Math.max(0,Math.min(100,n))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+// ---------- 交互 ----------
+document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));period=b.dataset.p;if(lastStats)render(lastStats);});
+document.getElementById('bdTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#bdTabs button').forEach(x=>x.classList.toggle('on',x===b));bdMode=b.dataset.b;if(lastStats)render(lastStats);});
+document.getElementById('brandBtn').addEventListener('click',openSheet);
+
+function openSheet(){
+  document.getElementById('inUrl').value=cfg.url||'';
+  document.getElementById('inSecret').value=cfg.secret||'';
+  document.getElementById('msg').textContent='';
+  document.getElementById('msg').className='msg';
+  document.getElementById('sheet').classList.add('open');
+}
+document.getElementById('btnSave').addEventListener('click',async()=>{
+  const url=document.getElementById('inUrl').value.trim().replace(/\/+$/,'');
+  const secret=document.getElementById('inSecret').value;
+  const msg=document.getElementById('msg');
+  if(!url){msg.className='msg err';msg.textContent='请填写 Hub 地址';return;}
+  cfg={url,secret};
+  msg.className='msg';msg.textContent='正在测试连接…';
+  try{
+    const h=await fetch(url+'/api/health');
+    const j=await h.json();
+    if(!j.ok)throw new Error('不是有效的 Token Monitor Hub');
+    if(j.secretRequired&&!secret){msg.className='msg err';msg.textContent='此 Hub 需要密钥，请填写 Secret';return;}
+    localStorage.setItem(LS_KEY,JSON.stringify(cfg));
+    document.getElementById('sheet').classList.remove('open');
+    refresh();schedule();
+  }catch(e){
+    msg.className='msg err';msg.textContent='连接失败：'+e.message;
+  }
+});
+
+function schedule(){if(timer)clearInterval(timer);timer=setInterval(refresh,5000);}
+
+// ---------- 渲染自检（?mock=1，仅测试用） ----------
+function mockStats(){
+  const day=(i)=>{const d=new Date();d.setDate(d.getDate()-i);return d.toISOString().slice(0,10);};
+  const daily=[];for(let i=29;i>=0;i--)daily.push({date:day(i),tokens:Math.floor(1e5+((i*2654435761)%7e5)),cost:1+i%7});
+  return {devices:[{},{},{}],
+    periods:{
+      today:{totalTokens:1284530,costUsd:18.42,inputTokens:988000,outputTokens:296000,
+        sessions:{a:1,b:2,c:3},
+        clients:{claude:612480,codex:401220,cursor:188910,copilot:81920},
+        clientCosts:{claude:9.85,codex:6.20,cursor:1.72,copilot:0.65},
+        models:{'claude-opus-4-7':420110,'gpt-5-thinking':301540,'gemini-2.5-pro':302550,'qwen3-max':260330},
+        modelCosts:{'claude-opus-4-7':8.90,'gpt-5-thinking':5.10,'gemini-2.5-pro':1.48,'qwen3-max':1.94},
+        modelThroughput:{x:{timedOutputTokens:2500,timedDurationMs:60000}}},
+      month:{totalTokens:28410922,costUsd:402.17,inputTokens:21900000},
+      allTime:{totalTokens:312884016,costUsd:4281.90}},
+    limits:{providers:[
+      {provider:'claude',windows:[{kind:'session',usedPercent:42,resetsAt:new Date(Date.now()+3600e3).toISOString()}]},
+      {provider:'codex',windows:[{kind:'weekly',usedPercent:18,resetsAt:new Date(Date.now()+86400e3).toISOString()}]},
+      {provider:'copilot',windows:[{kind:'monthly',usedPercent:73,resetsAt:new Date(Date.now()+3*86400e3).toISOString()}]}]},
+    history:{dailyTotals:daily}};
+}
+
+// 启动
+if(location.search.includes('mock=1')){
+  lastStats=mockStats();render(lastStats);setConn('ok','3 台设备（自检数据）');
+}else if(cfg.url){refresh();schedule();}
+else openSheet();
+})();
+</script>
+</body>
+</html>
