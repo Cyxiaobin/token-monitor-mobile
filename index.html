@@ -76,10 +76,6 @@
   .hero .rate{position:absolute;top:15px;right:16px;text-align:right;font-size:10.5px;color:var(--muted);font-family:var(--sans)}
   .hero .rate b{display:block;color:var(--chart-bar);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 
-  .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:11px}
-  .chip{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
-  .chip .k{font-size:10.5px;color:var(--muted);font-family:var(--sans);font-weight:600}
-  .chip .v{font-size:17px;font-weight:700;margin-top:3px;color:var(--number);font-variant-numeric:tabular-nums}
 
   section{margin-top:20px}
   .sec-h{display:flex;align-items:center;justify-content:space-between;margin:0 2px 9px}
@@ -163,11 +159,6 @@
       <div class="tokens"><span id="heroTokens">—</span><span class="unit">tokens</span></div>
       <div class="cost">花费 <b id="heroCost">—</b></div>
       <div class="rate">实时速率<b id="heroRate">—</b></div>
-    </div>
-    <div class="chips">
-      <div class="chip"><div class="k">会话</div><div class="v" id="cSessions">—</div></div>
-      <div class="chip"><div class="k">设备</div><div class="v" id="cDevices">—</div></div>
-      <div class="chip"><div class="k">输入</div><div class="v" id="cIn">—</div></div>
     </div>
 
     <section>
@@ -328,9 +319,6 @@ function render(stats,history){
   document.getElementById('heroTokens').textContent=fmtFull(p.totalTokens);
   document.getElementById('heroCost').textContent=fmtCost(p.costUsd);
   document.getElementById('heroRate').textContent=fmtRate(aggregateTpm(stats));
-  document.getElementById('cSessions').textContent=Object.keys(p.sessions||{}).length||'—';
-  document.getElementById('cDevices').textContent=stats.devices?stats.devices.length:'—';
-  document.getElementById('cIn').textContent=fmtCompactTokens(p.inputTokens);
   renderLimits(stats);
   renderBD(p);
   renderSessions(p);
